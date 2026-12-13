@@ -593,8 +593,8 @@ def gate_status(path, gates):
         return ("unknown", None)
 
 
-def gate_patch(path, gates, app):
-    if is_locked(path, app):
+def gate_patch(path, gates, app, dry_run=False):
+    if not dry_run and is_locked(path, app):
         return False
     multi = not isinstance(gates, (Gate, MultiGate))
     try:
@@ -611,6 +611,10 @@ def gate_patch(path, gates, app):
         ok(f"{app} already patched")
         return True
     todo = [(off, g) for kind, off, g in resolved if kind == "unpatched"]
+    if dry_run:
+        for off, g in todo:
+            ok(f"{app} would be patched ({g.desc} @ file 0x{off:x}) [dry-run]")
+        return True
     status_fn = lambda p: gate_status(p, gates)
     try:
         bak = make_backup(path, status_fn)
@@ -1614,13 +1618,16 @@ SPEC = {
                 status=ide_status, patch=ide_patch),
     "agy": dict(name="IDE language server (~/.gemini/bin/agy)", find=agy_default_paths,
                 status=lambda p: gate_status(p, AGY_GATES),
-                patch=lambda p: gate_patch(p, AGY_GATES, "agy language server")),
+                patch=lambda p, dry_run=False: gate_patch(
+                    p, AGY_GATES, "agy language server", dry_run)),
     "cli": dict(name="Antigravity CLI", find=cli_default_paths,
                 status=lambda p: gate_status(p, CLI_GATE),
-                patch=lambda p: gate_patch(p, CLI_GATE, "Antigravity CLI")),
+                patch=lambda p, dry_run=False: gate_patch(
+                    p, CLI_GATE, "Antigravity CLI", dry_run)),
     "manager": dict(name="Antigravity Manager (2.0 app)", find=manager_default_bins,
                     status=lambda p: gate_status(p, MANAGER_GATE),
-                    patch=lambda p: gate_patch(p, MANAGER_GATE, "Antigravity Manager")),
+                    patch=lambda p, dry_run=False: gate_patch(
+                        p, MANAGER_GATE, "Antigravity Manager", dry_run)),
 }
 
 
@@ -1669,7 +1676,7 @@ def run(action, targets, overrides, dry_run=False, macos_disable_library_validat
             continue
         if action == "patch":
             fn = spec["patch"]
-            success = fn(path, dry_run=dry_run) if t == "ide" else fn(path)
+            success = fn(path, dry_run=dry_run)
             if not success:
                 rc = 1
         elif action == "restore":

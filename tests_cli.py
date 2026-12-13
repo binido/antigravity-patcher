@@ -17,7 +17,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHER = os.path.join(HERE, "antigravity_patcher.py")
 sys.path.insert(0, HERE)
-from tests_multi_gate import build_macho, ap  # noqa: E402
+from tests_multi_gate import build_macho, build_pe, ap  # noqa: E402
 
 
 def run_cli(args, cwd):
@@ -60,6 +60,15 @@ def main():
         os.utime(real, (0, 0))
         with mock.patch.object(ap.shutil, "which", return_value=real):
             assert ap.cli_default_paths() == [real], ap.cli_default_paths()
+
+        # --dry-run reports a binary patch without writing it
+        cli_bin = os.path.join(tmp, "agy-cli")
+        build_pe(cli_bin)
+        r = run_cli(["patch", "cli", "--path-cli", cli_bin, "--dry-run"], tmp)
+        assert r.returncode == 0 and "dry-run" in r.stdout, (r.returncode, r.stdout, r.stderr)
+        assert not os.path.exists(cli_bin + ap.BAK), "dry-run created a backup"
+        r = run_cli(["status", "cli", "--path-cli", cli_bin], tmp)
+        assert "unpatched" in r.stdout, r.stdout
         print("CLI TESTS PASSED")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
