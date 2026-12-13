@@ -1581,8 +1581,14 @@ def agy_default_paths():
 
 
 def cli_default_paths():
-    cands = []
     w = shutil.which("agy")
+    if w:
+        try:
+            executable_info(w)  # the binary PATH runs wins over a newer wrapper
+            return [w]
+        except (OSError, ValueError):
+            pass
+    cands = []
     if w:
         cands.append(w)
     if os.name != "nt":

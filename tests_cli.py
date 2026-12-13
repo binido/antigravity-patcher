@@ -12,11 +12,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHER = os.path.join(HERE, "antigravity_patcher.py")
 sys.path.insert(0, HERE)
-from tests_multi_gate import build_macho  # noqa: E402
+from tests_multi_gate import build_macho, ap  # noqa: E402
 
 
 def run_cli(args, cwd):
@@ -52,6 +53,13 @@ def main():
 
         r = run_cli(["status", "bogus"], tmp)
         assert r.returncode == 2 and "invalid target" in r.stderr, (r.returncode, r.stderr)
+
+        # PATH's real binary must win over a newer shell wrapper (package launcher)
+        real = os.path.join(tmp, "real-agy")
+        build_macho(real)
+        os.utime(real, (0, 0))
+        with mock.patch.object(ap.shutil, "which", return_value=real):
+            assert ap.cli_default_paths() == [real], ap.cli_default_paths()
         print("CLI TESTS PASSED")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
