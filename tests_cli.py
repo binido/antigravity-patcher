@@ -42,7 +42,9 @@ def main():
         r = run_cli(["--json", "--path-agy", fixture], tmp)
         assert r.returncode == 0 and '"agy"' in r.stdout, (r.returncode, r.stdout, r.stderr)
 
-        r = run_cli(["patch", "--path-agy", fixture], tmp)  # no targets -> all
+        missing = os.path.join(tmp, "missing")
+        r = run_cli(["patch", "--path-agy", fixture, "--path-cli", missing,
+                     "--path-manager", missing, "--path-ide", missing], tmp)  # no targets -> all
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         r = run_cli(["status", "--path-agy", fixture], tmp)
         assert "patched" in r.stdout and "partial" not in r.stdout, r.stdout
